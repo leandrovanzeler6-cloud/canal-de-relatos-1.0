@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logada() { return request.auth != null; }
+    function isAdmin() {
+      return logada() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function protoOk(id) { return id.matches('^[A-HJ-NP-Z2-9]{12}$'); }
+    function sitOk(s) { return s in ['recebido', 'em_analise', 'concluido']; }
+    function clsOk(c) { return c in ['nao_classificado', 'baixa', 'media', 'alta']; }
+    function catOk(c) { return c in ['assedio_moral', 'assedio_sexual', 'discriminacao', 'outra']; }
+    function txt(v, max) { return v is string && v.size() <= max; }
+    function contatoOk(c) {
+      return c is map && c.keys().hasOnly(['nome', 'telefone', 'email'])
+        && (!('nome' in c) || txt(c.nome, 120))
+        && (!('telefone' in c) || txt(c.telefone, 40))
+        && (!('email' in c) || txt(c.email, 160));
+    }
+    function relatoOk(id) {
+      let d = request.resource.data;
+      return d.keys().hasAll(['protocolo', 'tipoEnvio', 'categoria', 'descricao', 'situacao', 'classificacao', 'criadoEm'])
+        && d.keys().hasOnly(['protocolo', 'tipoEnvio', 'categoria', 'descricao', 'dataAproximada', 'local', 'contato', 'situacao', 'classificacao', 'criadoEm'])
+        && d.protocolo == id
+        && d.tipoEnvio in ['anonimo', 'identificado']
+        && catOk(d.categoria)
+        && d.descricao is string && d.descricao.size() >= 10 && d.descricao.size() <= 5000
+        && (!('dataAproximada' in d) || txt(d.dataAproximada, 40))
+        && (!('local' in d) || txt(d.local, 200))
+        && (!('contato' in d) || (d.tipoEnvio == 'identificado' && contatoOk(d.contato)))
+        && d.situacao == 'recebido'
+        && d.classificacao == 'nao_classificado'
+        && d.criadoEm == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if logada() && request.auth.uid == uid;
+    }
+
+    match /relatos/{protocolo} {
+      allow get, list: if isAdmin();
+      allow create: if protoOk(protocolo) && relatoOk(protocolo)
+        && existsAfter(/databases/$(database)/documents/consulta_publica/$(protocolo));
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['situacao', 'classificacao', 'atualizadoEm'])
+        && sitOk(request.resource.data.situacao)
+        && clsOk(request.resource.data.classificacao)
+        && request.resource.data.atualizadoEm == request.time;
+      allow delete: if isAdmin();
+
+      match /atualizacoes/{aid} {
+        allow get, list: if isAdmin();
+        allow create: if isAdmin()
+          && request.resource.data.keys().hasOnly(['situacao', 'classificacao', 'mensagem', 'adminUid', 'adminEmail', 'criadoEm'])
+          && request.resource.data.keys().hasAll(['situacao', 'classificacao', 'mensagem', 'adminUid', 'adminEmail', 'criadoEm'])
+          && sitOk(request.resource.data.situacao)
+          && clsOk(request.resource.data.classificacao)
+          && txt(request.resource.data.mensagem, 500)
+          && request.resource.data.adminUid == request.auth.uid
+          && request.resource.data.adminEmail == request.auth.token.email
+          && request.resource.data.criadoEm == request.time;
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /consulta_publica/{protocolo} {
+      allow get: if protoOk(protocolo);
+      allow list: if false;
+      allow create: if protoOk(protocolo)
+        && request.resource.data.keys().hasOnly(['protocolo', 'situacao', 'mensagem', 'atualizadoEm'])
+        && request.resource.data.keys().hasAll(['protocolo', 'situacao', 'mensagem', 'atualizadoEm'])
+        && request.resource.data.protocolo == protocolo
+        && request.resource.data.situacao == 'recebido'
+        && request.resource.data.mensagem == 'Seu relato foi recebido e ainda não foi analisado.'
+        && request.resource.data.atualizadoEm == request.time
+        && existsAfter(/databases/$(database)/documents/relatos/$(protocolo));
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['protocolo', 'situacao', 'mensagem', 'atualizadoEm'])
+        && request.resource.data.protocolo == resource.data.protocolo
+        && sitOk(request.resource.data.situacao)
+        && txt(request.resource.data.mensagem, 500)
+        && request.resource.data.atualizadoEm == request.time;
+      allow delete: if isAdmin();
+    }
+
+    match /{outro=**} {
+      allow read, write: if false;
+    }
+  }
+}
