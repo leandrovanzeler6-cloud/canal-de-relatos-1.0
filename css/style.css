@@ -13,7 +13,10 @@ svg.ico{width:22px;height:22px;flex:none}
 .marca{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--roxo-esc);text-decoration:none}
 .logo{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:12px;background:var(--roxo);color:#fff}
 .logo.grande{width:56px;height:56px;border-radius:18px}
-.menu-top{display:none;gap:4px}
+.menu-top{display:none;gap:4px;margin-left:auto}
+.equipe{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 14px;border:1.5px solid var(--roxo);border-radius:99px;background:#fff;color:var(--roxo);font-weight:600;font-size:.9rem;text-decoration:none}
+.equipe:hover{background:var(--roxo-cl)}
+.equipe svg.ico{width:16px;height:16px}
 .menu-top a{padding:10px 14px;border-radius:12px;text-decoration:none;color:var(--tinta);font-weight:600}
 .menu-top a[aria-current],.menu-top a:hover{background:var(--roxo-cl);color:var(--roxo-esc)}
 .abas{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid var(--borda);padding-bottom:env(safe-area-inset-bottom);z-index:10}
@@ -33,11 +36,12 @@ main{max-width:720px;margin:auto;padding:16px 16px 96px}
 .btn-perigo{background:var(--perigo);color:#fff}
 .btn-bloco{display:flex;width:100%}
 .acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.acoes .btn{flex:1 1 180px}
-.hero{background:linear-gradient(160deg,var(--roxo),var(--roxo-esc));color:#fff;border-radius:26px;padding:24px 20px;margin-bottom:16px}
+.hero{background:#E9DDF8;color:var(--roxo-esc);border-radius:26px;padding:24px 20px;margin-bottom:16px}
 .hero h1{font-size:2rem}
+.hero p{color:#4A4160}
 .selo{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;font-size:.85rem;font-weight:700}
 .selo svg.ico{width:16px;height:16px}
-.selo-claro{background:rgba(255,255,255,.18);color:#fff;margin-bottom:12px}
+.selo-claro{background:#fff;color:var(--roxo);margin-bottom:12px}
 .selo-recebido{background:#DCEBFF;color:#12408A}.selo-em_analise{background:#FFF0C7;color:#7A4B00}.selo-concluido{background:#D8F3E2;color:#0F5C33}
 .passos{list-style:none;margin:0;padding:0;display:grid;gap:14px}
 .passos li{display:flex;gap:12px;align-items:flex-start}.passos li div{display:flex;flex-direction:column}
