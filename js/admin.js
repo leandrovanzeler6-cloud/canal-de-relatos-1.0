@@ -1,14 +1,14 @@
 import { h, icone, selo, CATEGORIAS, SITUACOES, CLASSIF, MSG_PADRAO, fmtData, fmtDia, fmtProtocolo, normProtocolo } from "./util.js";
 import { db, auth, fs, au } from "./firebase.js";
 
-let raiz = null, unsub = null, timer = null, lista = [], aviso = "", gaveta = null, voltarFoco = null, aoEsc = null;
+let raiz = null, unsub = null, timer = null, lista = [], vigia = null, aviso = "", gaveta = null, voltarFoco = null, aoEsc = null;
 const filtro = { sit: "", cat: "", cls: "", q: "" };
 const ref = {};
 const EVT = ["click", "keydown", "mousemove", "touchstart"];
 const bump = () => { clearTimeout(timer); timer = setTimeout(() => { aviso = "Sessão encerrada por inatividade."; sairAdmin(false); }, 15 * 60 * 1000); };
 const SEM_PERM = "Esta conta não tem permissão de administradora.";
 
-function pararSessao() { clearTimeout(timer); EVT.forEach(e => document.removeEventListener(e, bump)); fechar(); }
+function pararSessao() { if (vigia) { vigia(); vigia = null; } clearTimeout(timer); EVT.forEach(e => document.removeEventListener(e, bump)); fechar(); }
 
 export function abrirAdmin(el) {
   raiz = el;
@@ -56,36 +56,45 @@ function sel(id, rot, ops, chave) {
 function painel(u) {
   ref.totais = h("div", { class: "totais" });
   ref.corpo = h("tbody");
+  ref.cards = h("div", { class: "cards-lista" });
   ref.status = h("p", { class: "mudo", role: "status" });
   raiz.replaceChildren(h("div", { class: "adm" },
-    h("aside", { class: "adm-menu" }, h("span", { class: "logo" }, icone("escudo")), h("strong", {}, "Painel da administradora"),
-      h("span", { class: "email" }, u.email),
-      h("a", { class: "btn btn-claro", href: "#inicio" }, "Voltar ao site"),
-      h("button", { class: "btn btn-contorno", type: "button", onclick: () => sairAdmin(false) }, "Sair")),
+    h("aside", { class: "adm-menu" },
+      h("div", { class: "adm-id" }, h("span", { class: "logo" }, icone("escudo")), h("strong", {}, "Painel da administradora"), h("span", { class: "email" }, u.email)),
+      h("div", { class: "adm-acoes" },
+        h("a", { class: "btn btn-claro", href: "#inicio" }, "Voltar ao site"),
+        h("button", { class: "btn btn-contorno", type: "button", onclick: () => sairAdmin(false) }, "Sair"))),
     h("section", { class: "adm-main" }, h("h1", { id: "titulo", tabindex: "-1" }, "Relatos recebidos"), ref.status, ref.totais,
       h("div", { class: "filtros" },
         sel("f-sit", "Situação", SITUACOES, "sit"), sel("f-cat", "Categoria", CATEGORIAS, "cat"), sel("f-cls", "Classificação", CLASSIF, "cls"),
-        h("div", { class: "campo" }, h("label", { for: "f-q" }, "Buscar protocolo"), h("input", { id: "f-q", type: "text", autocomplete: "off", oninput: e => { filtro.q = e.target.value; desenhar(); } })),
-        h("button", { class: "btn btn-sec", type: "button", onclick: carregar }, "Atualizar")),
+        h("div", { class: "campo largo" }, h("label", { for: "f-q" }, "Buscar protocolo"), h("input", { id: "f-q", type: "text", autocomplete: "off", oninput: e => { filtro.q = e.target.value; desenhar(); } })),
+        h("button", { class: "btn btn-sec largo", type: "button", onclick: carregar }, "Atualizar")),
       h("div", { class: "tab-wrap" }, h("table", {},
-        h("thead", {}, h("tr", {}, ["Protocolo", "Enviado em", "Categoria", "Situação", "Classificação", "Abrir"].map(t => h("th", { scope: "col" }, t)))), ref.corpo)))));
+        h("thead", {}, h("tr", {}, ["Protocolo", "Enviado em", "Categoria", "Situação", "Classificação", "Abrir"].map(t => h("th", { scope: "col" }, t)))), ref.corpo)), ref.cards)));
   document.getElementById("titulo").focus();
   carregar();
 }
-async function carregar() {
+function carregar() {
+  if (vigia) { vigia(); vigia = null; }
   ref.status.textContent = "Carregando…";
-  try {
-    const s = await fs.getDocs(fs.query(fs.collection(db, "relatos"), fs.orderBy("criadoEm", "desc"), fs.limit(100)));
+  vigia = fs.onSnapshot(fs.query(fs.collection(db, "relatos"), fs.orderBy("criadoEm", "desc"), fs.limit(100)), s => {
     lista = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    ref.status.textContent = lista.length ? "" : "Nenhum relato recebido ainda.";
+    ref.status.textContent = lista.length ? "Atualiza sozinho quando chegam novos relatos." : "Nenhum relato recebido ainda.";
     desenhar();
-  } catch { ref.status.replaceChildren(h("span", { class: "erro", role: "alert" }, "Não foi possível carregar os relatos.")); }
+  }, () => { ref.status.replaceChildren(h("span", { class: "erro", role: "alert" }, "Não foi possível carregar os relatos.")); });
 }
 function desenhar() {
   const n = s => lista.filter(r => r.situacao === s).length;
   ref.totais.replaceChildren(...[["Total", lista.length], ["Recebidos", n("recebido")], ["Em análise", n("em_analise")], ["Concluídos", n("concluido")]].map(([t, v]) => h("div", { class: "total" }, h("b", {}, v), t)));
   const q = normProtocolo(filtro.q);
   const v = lista.filter(r => (!filtro.sit || r.situacao === filtro.sit) && (!filtro.cat || r.categoria === filtro.cat) && (!filtro.cls || r.classificacao === filtro.cls) && (!q || r.id.includes(q)));
+  ref.cards.replaceChildren(...v.map(r => {
+    const b = h("button", { class: "btn btn-primario btn-bloco", type: "button", "aria-label": "Abrir relato " + fmtProtocolo(r.id), onclick: () => abrir(r, b) }, "Abrir relato");
+    return h("article", { class: "item-card" },
+      h("div", { class: "item-topo" }, h("strong", { class: "proto" }, fmtProtocolo(r.id)), selo(r.situacao)),
+      h("p", { class: "mudo" }, (CATEGORIAS[r.categoria] || "—") + " · " + fmtData(r.criadoEm)),
+      h("p", { class: "mudo" }, "Classificação: " + (CLASSIF[r.classificacao] || "—")), b);
+  }));
   ref.corpo.replaceChildren(...v.map(r => {
     const b = h("button", { class: "btn btn-sec", type: "button", "aria-label": "Abrir relato " + fmtProtocolo(r.id), onclick: () => abrir(r, b) }, "Abrir");
     return h("tr", {}, h("td", {}, fmtProtocolo(r.id)), h("td", {}, fmtData(r.criadoEm)), h("td", {}, CATEGORIAS[r.categoria] || "—"), h("td", {}, selo(r.situacao)), h("td", {}, CLASSIF[r.classificacao] || "—"), h("td", {}, b));

@@ -4,6 +4,13 @@ import { ok, db, fs } from "./firebase.js";
 const main = document.getElementById("conteudo");
 let adminMod = null, rotaAtual = "";
 const vazio = () => ({ tipo: "anonimo", categoria: "", descricao: "", data: "", local: "", nome: "", tel: "", email: "", hp: "" });
+let vigia = null, convite = null;
+const pararVigia = () => { if (vigia) { vigia(); vigia = null; } };
+const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); convite = e; if (rotaAtual === "inicio") rotear(); });
+window.addEventListener("appinstalled", () => { convite = null; if (rotaAtual === "inicio") rotear(); });
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 let rasc = vazio(), passo = 1, protoPre = "", falhas = 0, bloqueioAte = 0;
 const MSG_NAO = "Não foi possível localizar um relato com este protocolo. Confira os caracteres digitados e tente novamente.";
 
@@ -41,9 +48,21 @@ function telaInicio() {
       h("p", {}, "Se você está em risco ou viu uma agressão acontecendo, ligue para a polícia."),
       tel("190", "Ligar 190", "btn btn-perigo btn-bloco"),
       h("div", { class: "atalhos" }, tel("180", "Ligue 180", "btn"), tel("100", "Disque 100", "btn"))),
+    cartaoInstalar(),
     h("details", { class: "cartao" }, h("summary", {}, "Privacidade e limites do canal"),
       h("p", {}, "Não pedimos mais do que o necessário: não há cadastro e não usamos rastreadores."),
       h("p", {}, "O canal não investiga, não aplica sanções, não encaminha casos a autoridades e não é um serviço de emergência.")));
+}
+
+function cartaoInstalar() {
+  if (instalado()) return null;
+  const corpo = convite
+    ? h("button", { class: "btn btn-primario btn-bloco", type: "button", onclick: async () => { convite.prompt(); try { await convite.userChoice; } catch { /* ignora */ } convite = null; rotear(); } }, icone("baixar"), "Instalar app")
+    : h("p", { class: "nota" }, ehIOS()
+        ? "No iPhone, abra este site no Safari, toque em Compartilhar (ou nos três pontinhos) e escolha “Adicionar à Tela de Início”."
+        : "No Android, toque nos três pontinhos do navegador e escolha “Instalar app” ou “Adicionar à tela inicial”.");
+  return h("section", { class: "cartao" }, h("h2", {}, "Tenha o app no celular"),
+    h("p", { class: "mudo" }, "Instale o Canal de Relatos e abra com um toque, direto da tela inicial."), corpo);
 }
 
 /* ---------- APOIO ---------- */
@@ -186,8 +205,19 @@ function telaAcompanhar() {
     }
     if (!dados) { if (++falhas >= 5) { bloqueioAte = Date.now() + 60000; falhas = 0; } err.textContent = MSG_NAO; return; }
     falhas = 0;
-    t.replaceChildren(resultado(p, dados, formulario));
+    const volta = () => { pararVigia(); formulario(); };
+    const chave = d => d.situacao + "|" + d.mensagem + "|" + (d.atualizadoEm && d.atualizadoEm.toMillis ? d.atualizadoEm.toMillis() : "");
+    let ultima = chave(dados);
+    t.replaceChildren(resultado(p, dados, volta));
     document.getElementById("titulo").focus();
+    pararVigia();
+    vigia = fs.onSnapshot(fs.doc(db, "consulta_publica", p), s => {
+      if (!s.exists()) return;
+      const d = s.data(), k = chave(d);
+      if (k === ultima) return;
+      ultima = k;
+      t.replaceChildren(resultado(p, d, volta));
+    }, () => { /* sem conexão: mantém o que já está na tela */ });
   }
   formulario();
   return t;
@@ -204,6 +234,7 @@ function resultado(p, d, nova) {
           h("div", {}, h("strong", {}, SITUACOES[s]),
             i < atual ? h("small", {}, "Etapa concluída") : null,
             i === atual ? [h("small", {}, "Atualizado em " + fmtData(d.atualizadoEm)), h("div", { class: "msg-eq" }, h("strong", {}, "Mensagem da equipe"), h("p", {}, d.mensagem))] : null))))),
+    h("p", { class: "mudo", role: "status" }, "Esta tela se atualiza sozinha: não precisa recarregar a página."),
     h("p", { class: "nota" }, "O conteúdo do seu relato não é exibido aqui. “Concluído” não indica veracidade nem o resultado do caso."),
     h("button", { class: "btn btn-sec btn-bloco", type: "button", onclick: () => { nova(); document.getElementById("titulo").focus(); } }, "Nova consulta"));
 }
@@ -212,6 +243,7 @@ function resultado(p, d, nova) {
 const rotas = { inicio: telaInicio, relato: () => telaRelato(), acompanhar: telaAcompanhar, apoio: telaApoio };
 async function rotear() {
   const r = location.hash.replace("#", "") || "inicio";
+  pararVigia();
   if (rotaAtual === "admin" && r !== "admin" && adminMod) adminMod.sairAdmin(true);
   rotaAtual = r;
   document.body.classList.toggle("admin", r === "admin");
