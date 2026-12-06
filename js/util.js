@@ -54,6 +54,7 @@ const ICONES = {
   relatar: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   baixar: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
+  entenda: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5z"/><path d="M8 7h7"/>',
   apoio: '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/>'
 };
 export function icone(nome) {

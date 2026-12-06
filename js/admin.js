@@ -57,6 +57,8 @@ function painel(u) {
   ref.totais = h("div", { class: "totais" });
   ref.corpo = h("tbody");
   ref.cards = h("div", { class: "cards-lista" });
+  ref.relCorpo = h("div");
+  ref.rel = h("details", { class: "cartao", id: "relatorio" }, h("summary", {}, "Relatório em números"), ref.relCorpo);
   ref.status = h("p", { class: "mudo", role: "status" });
   raiz.replaceChildren(h("div", { class: "adm" },
     h("aside", { class: "adm-menu" },
@@ -64,7 +66,7 @@ function painel(u) {
       h("div", { class: "adm-acoes" },
         h("a", { class: "btn btn-claro", href: "#inicio" }, "Voltar ao site"),
         h("button", { class: "btn btn-contorno", type: "button", onclick: () => sairAdmin(false) }, "Sair"))),
-    h("section", { class: "adm-main" }, h("h1", { id: "titulo", tabindex: "-1" }, "Relatos recebidos"), ref.status, ref.totais,
+    h("section", { class: "adm-main" }, h("h1", { id: "titulo", tabindex: "-1" }, "Relatos recebidos"), ref.status, ref.totais, ref.rel,
       h("div", { class: "filtros" },
         sel("f-sit", "Situação", SITUACOES, "sit"), sel("f-cat", "Categoria", CATEGORIAS, "cat"), sel("f-cls", "Classificação", CLASSIF, "cls"),
         h("div", { class: "campo largo" }, h("label", { for: "f-q" }, "Buscar protocolo"), h("input", { id: "f-q", type: "text", autocomplete: "off", oninput: e => { filtro.q = e.target.value; desenhar(); } })),
@@ -84,6 +86,7 @@ function carregar() {
   }, () => { ref.status.replaceChildren(h("span", { class: "erro", role: "alert" }, "Não foi possível carregar os relatos.")); });
 }
 function desenhar() {
+  desenharRel();
   const n = s => lista.filter(r => r.situacao === s).length;
   ref.totais.replaceChildren(...[["Total", lista.length], ["Recebidos", n("recebido")], ["Em análise", n("em_analise")], ["Concluídos", n("concluido")]].map(([t, v]) => h("div", { class: "total" }, h("b", {}, v), t)));
   const q = normProtocolo(filtro.q);
@@ -170,4 +173,53 @@ async function excluir(r) {
     await b.commit();
     lista = lista.filter(x => x.id !== r.id); fechar(); desenhar();
   } catch { alert("Não foi possível excluir o relato."); }
+}
+
+/* ---------- relatório em números (sem nenhum texto de relato) ---------- */
+const TIPOS = { anonimo: "Anônimo", identificado: "Identificado" };
+const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+function contar(fn) { const o = {}; lista.forEach(r => { const k = fn(r); if (k) o[k] = (o[k] || 0) + 1; }); return o; }
+function secoes() {
+  const porMes = contar(r => r.criadoEm && r.criadoEm.toDate ? (d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"))(r.criadoEm.toDate()) : "");
+  const meses = {};
+  Object.keys(porMes).sort().slice(-6).forEach(k => { const [a, m] = k.split("-"); meses[k] = MES[Number(m) - 1] + "/" + a; });
+  return [
+    { titulo: "Por categoria", rot: CATEGORIAS, dados: contar(r => r.categoria) },
+    { titulo: "Por situação", rot: SITUACOES, dados: contar(r => r.situacao) },
+    { titulo: "Por classificação", rot: CLASSIF, dados: contar(r => r.classificacao) },
+    { titulo: "Por tipo de envio", rot: TIPOS, dados: contar(r => r.tipoEnvio) },
+    { titulo: "Por mês", rot: meses, dados: porMes }
+  ];
+}
+function barras(s) {
+  const max = Math.max(1, ...Object.values(s.dados));
+  return h("div", {}, h("h3", {}, s.titulo), h("div", { class: "barras" }, Object.entries(s.rot).map(([k, v]) => {
+    const n = s.dados[k] || 0;
+    return [h("span", {}, v), h("div", { class: "barra" }, h("span", { style: "width:" + Math.round(n / max * 100) + "%" })), h("strong", {}, n)];
+  })));
+}
+function baixarCsv() {
+  const linhas = [["secao", "item", "quantidade"], ["Geral", "Total de relatos", lista.length]];
+  secoes().forEach(s => Object.entries(s.rot).forEach(([k, v]) => linhas.push([s.titulo, v, s.dados[k] || 0])));
+  const blob = new Blob(["\ufeff" + linhas.map(l => l.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "relatorio-canal-de-relatos.csv";
+  document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+}
+function salvarPdf() {
+  ref.rel.open = true;
+  document.body.classList.add("imprimindo");
+  const fim = () => { document.body.classList.remove("imprimindo"); window.removeEventListener("afterprint", fim); };
+  window.addEventListener("afterprint", fim);
+  window.print();
+}
+function desenharRel() {
+  if (!ref.relCorpo) return;
+  ref.relCorpo.replaceChildren(
+    h("h2", {}, "Canal de Relatos: relatório em números"),
+    h("p", { class: "mudo" }, `Só números, sem nenhum texto de relato. Base: ${lista.length} relato(s) carregado(s) (até os 100 mais recentes). Gerado em ${new Date().toLocaleDateString("pt-BR")}.`),
+    h("div", { class: "linha-btns nao-imprimir" },
+      h("button", { class: "btn btn-sec", type: "button", onclick: baixarCsv }, "Baixar CSV"),
+      h("button", { class: "btn btn-primario", type: "button", onclick: salvarPdf }, "Salvar como PDF")),
+    h("div", { class: "rel-grid" }, secoes().map(barras)));
 }

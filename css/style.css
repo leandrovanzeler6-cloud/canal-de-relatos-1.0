@@ -127,3 +127,38 @@ th{background:var(--roxo-cl);color:var(--roxo-esc)}
 @media(max-width:600px){.gaveta{width:100%;padding:16px}.dados{grid-template-columns:1fr;gap:2px}.dados dt{margin-top:8px}}
 @media(min-width:760px){.tab-wrap{display:block}.cards-lista{display:none}.filtros{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.filtros .largo{grid-column:auto}}
 @media(min-width:900px){.adm-menu{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:16px}.adm-id{flex-direction:column;align-items:flex-start}.adm-id .email{display:block}.adm-acoes{flex-direction:column}.adm-acoes .btn{width:100%}.adm-main h1{font-size:1.75rem}}
+
+/* rodada 1: aviso, perguntas guiadas, entenda, relatório */
+.topo-in{max-width:860px}
+.menu-top a{padding:10px 10px}
+.abas{grid-template-columns:repeat(5,1fr)}.abas a{font-size:.7rem}
+.proto-aviso{background:#FFF0C7;border:1px solid #E5C25A;color:#5C3B00;border-radius:12px;padding:8px 12px;font-size:.85rem;font-weight:600;margin:0 0 14px}
+.guia{background:var(--roxo-cl);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.guia p{margin:0 0 8px;font-size:.88rem;font-weight:600;color:var(--roxo-esc)}
+.chips-guia{display:flex;flex-wrap:wrap;gap:6px}
+.chip-guia{min-height:40px;padding:6px 12px;border:1.5px solid var(--roxo);border-radius:99px;background:#fff;color:var(--roxo);font:inherit;font-size:.88rem;font-weight:600;cursor:pointer}
+.sec{margin:22px 0 10px}
+.barras{display:grid;grid-template-columns:minmax(90px,130px) 1fr 28px;gap:6px 10px;align-items:center;font-size:.9rem;margin:6px 0 16px}
+.barra{background:var(--roxo-cl);border-radius:6px;height:12px;overflow:hidden}.barra span{display:block;height:100%;background:var(--roxo)}
+.rel-grid{display:grid;gap:0 28px}
+@media(min-width:760px){.rel-grid{grid-template-columns:1fr 1fr}}
+#relatorio summary{cursor:pointer;font-weight:700;min-height:32px}
+@media print{
+  body.imprimindo{background:#fff}
+  body.imprimindo .adm-menu,body.imprimindo .overlay,body.imprimindo .gaveta,body.imprimindo .adm-main>:not(#relatorio),body.imprimindo .nao-imprimir{display:none!important}
+  body.imprimindo .adm{display:block}
+  body.imprimindo #relatorio{border:0;padding:0}
+  .barra,.barra span{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* tela de abertura */
+#splash{position:fixed;inset:0;z-index:1000;background:#5B2A9B;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;transition:opacity .4s}
+#splash.saindo{opacity:0;pointer-events:none}
+.splash-logo{width:96px;height:96px;border-radius:28px;background:#fff;color:#5B2A9B;display:grid;place-items:center}
+.splash-logo svg{width:56px;height:56px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.splash-nome{font-size:1.4rem;font-weight:700;margin:0}
+.splash-barra{width:160px;height:6px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;margin-top:18px}
+.splash-barra span{display:block;width:40%;height:100%;border-radius:99px;background:#fff;animation:carrega 1.1s ease-in-out infinite}
+@keyframes carrega{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.splash-msg{margin:0;font-size:.9rem;opacity:.9}
+@media(prefers-reduced-motion:reduce){.splash-barra span{width:100%}#splash{transition:none}}

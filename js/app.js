@@ -1,5 +1,6 @@
 import { h, icone, selo, CATEGORIAS, SITUACOES, MSG_INICIAL, REGEX_PROTO, gerarProtocolo, fmtProtocolo, normProtocolo, fmtData } from "./util.js";
 import { ok, db, fs } from "./firebase.js";
+import { LOCAIS } from "./locais.js";
 
 const main = document.getElementById("conteudo");
 let adminMod = null, rotaAtual = "";
@@ -12,6 +13,8 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); convit
 window.addEventListener("appinstalled", () => { convite = null; if (rotaAtual === "inicio") rotear(); });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 let rasc = vazio(), passo = 1, protoPre = "", falhas = 0, bloqueioAte = 0;
+const GUIAS = ["O que aconteceu?", "Quando aconteceu?", "Onde aconteceu?"];
+const GUIA_GOV = "https://www.gov.br/hubrasil/pt-br/acesso-a-informacao/agentes-publicos/legislacao-e-normas-de-gestao-de-pessoas/assedio/guia-de-prevencao-e-enfrentamento-a-todas-as-formas-de-assedio-e-discriminacao.pdf";
 const MSG_NAO = "Não foi possível localizar um relato com este protocolo. Confira os caracteres digitados e tente novamente.";
 
 document.querySelectorAll("[data-ico]").forEach(e => e.prepend(icone(e.dataset.ico)));
@@ -26,6 +29,7 @@ function mostrar(no) {
   window.scrollTo(0, 0);
 }
 const titulo = txt => h("h1", { id: "titulo", tabindex: "-1" }, txt);
+const avisoProto = () => h("p", { class: "proto-aviso" }, "Protótipo acadêmico: use apenas dados fictícios.");
 const tel = (n, rot, cls = "btn btn-perigo") => h("a", { class: cls, href: "tel:" + n }, icone("fone"), rot);
 
 /* ---------- INÍCIO ---------- */
@@ -39,6 +43,7 @@ function telaInicio() {
       h("div", { class: "acoes" },
         h("a", { class: "btn btn-primario", href: "#relato" }, "Fazer um relato"),
         h("a", { class: "btn btn-sec", href: "#acompanhar" }, "Acompanhar relato"))),
+    avisoProto(),
     h("section", { class: "cartao" }, h("h2", {}, "Como funciona"),
       h("ol", { class: "passos" },
         passoItem(1, "Conte o que aconteceu", "Escolha a categoria e descreva a situação."),
@@ -51,7 +56,8 @@ function telaInicio() {
     cartaoInstalar(),
     h("details", { class: "cartao" }, h("summary", {}, "Privacidade e limites do canal"),
       h("p", {}, "Não pedimos mais do que o necessário: não há cadastro e não usamos rastreadores."),
-      h("p", {}, "O canal não investiga, não aplica sanções, não encaminha casos a autoridades e não é um serviço de emergência.")));
+      h("p", {}, "O canal não investiga, não aplica sanções, não encaminha casos a autoridades e não é um serviço de emergência."),
+      h("p", {}, "Por ser um protótipo, os relatos de teste são apagados ao fim da demonstração. Em uso real, o prazo de guarda e o procedimento de exclusão seriam definidos e informados antes.")));
 }
 
 function cartaoInstalar() {
@@ -65,6 +71,20 @@ function cartaoInstalar() {
     h("p", { class: "mudo" }, "Instale o Canal de Relatos e abra com um toque, direto da tela inicial."), corpo);
 }
 
+/* ---------- ENTENDA ---------- */
+const bloco = (t, d) => h("section", { class: "cartao" }, h("h2", {}, t), h("p", { class: "mudo" }, d));
+function telaEntenda() {
+  return h("div", { class: "tela" }, titulo("O que é assédio?"),
+    h("p", { class: "mudo" }, "Você não precisa saber o nome do que viveu para fazer um relato. Se algo te deixou desconfortável, vale registrar."),
+    bloco("Assédio moral", "Humilhações, ameaças, isolamento ou cobranças abusivas que se repetem e ferem a dignidade da pessoa, no trabalho ou nos estudos."),
+    h("section", { class: "cartao" }, h("h2", {}, "Assédio sexual"),
+      h("p", { class: "mudo" }, "Piadas ou insinuações de conteúdo sexual, pedidos de favores sexuais, contato físico ou gestos sem consentimento."),
+      h("p", { class: "mudo" }, "No Código Penal (art. 216-A), assédio sexual é constranger alguém para obter vantagem ou favorecimento sexual, aproveitando-se da condição de superior hierárquico ou de ascendência no emprego, cargo ou função. Muitas situações não se encaixam nessa definição e, mesmo assim, podem ser relatadas e merecem atenção.")),
+    bloco("Discriminação", "Tratamento desigual ou ofensivo por causa de gênero, raça, orientação sexual, deficiência ou outra característica da pessoa."),
+    h("p", { class: "nota" }, "Informação geral, que não substitui orientação jurídica. Em caso de dúvida, procure um dos canais de apoio."),
+    h("a", { class: "btn btn-sec btn-bloco", href: GUIA_GOV, target: "_blank", rel: "noopener noreferrer" }, "Guia do governo federal sobre assédio e discriminação"));
+}
+
 /* ---------- APOIO ---------- */
 const canal = (nome, desc, num, urg) => h("section", { class: "cartao canal" + (urg ? " urgente" : "") },
   h("div", {}, h("h2", {}, nome), h("p", {}, desc)), tel(num, "Ligar " + num, urg ? "btn btn-perigo" : "btn btn-primario"));
@@ -74,6 +94,10 @@ function telaApoio() {
     canal("Ligue 180", "Central de Atendimento à Mulher.", "180"),
     canal("Disque 100", "Denúncias de violações de direitos humanos, incluindo discriminação.", "100"),
     canal("190", "Polícia: emergência.", "190", true),
+    h("h2", { class: "sec" }, "Perto de você, em Cametá"),
+    LOCAIS.map(l => h("section", { class: "cartao canal" },
+      h("div", {}, h("h2", {}, l.nome), h("p", {}, l.descricao), l.endereco ? h("p", {}, l.endereco) : null),
+      l.tel ? tel(l.tel.replace(/\D/g, ""), "Ligar", "btn btn-primario") : null)),
     h("p", { class: "nota" }, "Este canal não substitui o atendimento de emergência. Em risco imediato, ligue 190."));
 }
 
@@ -91,7 +115,7 @@ function opcaoTipo(v, t, d) {
     h("span", {}, h("strong", {}, t), h("small", {}, d)));
 }
 function passo1() {
-  return h("div", {}, titulo("Fazer um relato"),
+  return h("div", {}, titulo("Fazer um relato"), avisoProto(),
     h("fieldset", {}, h("legend", { class: "mudo" }, "Como você prefere enviar?"),
       opcaoTipo("anonimo", "Anônimo", "Não pedimos nome nem contato."),
       opcaoTipo("identificado", "Identificado", "Você pode informar nome, telefone ou e-mail.")),
@@ -106,13 +130,18 @@ function passo2() {
   const cats = h("fieldset", {}, h("legend", {}, "Categoria (obrigatória)"),
     h("div", { class: "chips" }, Object.entries(CATEGORIAS).map(([k, v]) =>
       h("label", { class: "chip" }, h("input", { type: "radio", name: "cat", value: k, checked: rasc.categoria === k, onchange: () => { rasc.categoria = k; } }), h("span", {}, v)))));
+  const guia = h("div", { class: "guia" }, h("p", {}, "Quer ajuda para começar? Toque para adicionar uma pergunta ao texto:"),
+    h("div", { class: "chips-guia" }, GUIAS.map(g => h("button", { type: "button", class: "chip-guia", onclick: () => {
+      if (!desc.value.includes(g)) { desc.value = (desc.value.trim() ? desc.value.replace(/\s*$/, "\n\n") : "") + g + "\n"; rasc.descricao = desc.value; cont.textContent = `${desc.value.length} / 5000`; }
+      desc.focus(); desc.setSelectionRange(desc.value.length, desc.value.length);
+    } }, g))));
   const inp = (id, key, type, max) => h("input", { id, type, maxlength: max, value: rasc[key], oninput: e => { rasc[key] = e.target.value; } });
   const erro = h("p", { class: "erro", role: "alert", id: "erro" });
   const btn = h("button", { class: "btn btn-primario", type: "button", onclick: () => enviar(btn) }, "Enviar relato");
-  return h("div", {}, titulo("Conte o que aconteceu"),
+  return h("div", {}, titulo("Conte o que aconteceu"), avisoProto(),
     h("button", { class: "voltar", type: "button", onclick: () => { passo = 1; redesenhar(); } }, icone("voltar"), "Voltar"),
     cats,
-    h("div", { class: "campo" }, h("label", { for: "desc" }, "Descrição (obrigatória, mínimo 10 caracteres)"), desc, cont),
+    h("div", { class: "campo" }, h("label", { for: "desc" }, "Descrição (obrigatória, mínimo 10 caracteres)"), guia, desc, cont),
     campo("data", "Data aproximada (opcional)", h("input", { id: "data", type: "date", max: hoje(), value: rasc.data, onchange: e => { rasc.data = e.target.value; } })),
     campo("local", "Local (opcional)", inp("local", "local", "text", 200)),
     ident ? h("fieldset", {}, h("legend", {}, "Contato (opcional)"),
@@ -129,7 +158,7 @@ async function enviar(btn) {
   err.textContent = "";
   const desc = rasc.descricao.trim();
   if (!rasc.categoria) { err.textContent = "Escolha uma categoria."; return; }
-  if (desc.length < 10) { err.textContent = "Descreva a situação com pelo menos 10 caracteres."; document.getElementById("desc").focus(); return; }
+  if (GUIAS.reduce((t, g) => t.split(g).join(""), desc).trim().length < 10) { err.textContent = "Descreva a situação com pelo menos 10 caracteres."; document.getElementById("desc").focus(); return; }
   if (desc.length > 5000) { err.textContent = "A descrição pode ter no máximo 5000 caracteres."; return; }
   if (rasc.data && rasc.data > hoje()) { err.textContent = "A data não pode estar no futuro."; document.getElementById("data").focus(); return; }
   if (rasc.hp) { concluir(gerarProtocolo()); return; } // isca preenchida: finge sucesso, não grava
@@ -240,7 +269,7 @@ function resultado(p, d, nova) {
 }
 
 /* ---------- ROTAS ---------- */
-const rotas = { inicio: telaInicio, relato: () => telaRelato(), acompanhar: telaAcompanhar, apoio: telaApoio };
+const rotas = { inicio: telaInicio, relato: () => telaRelato(), acompanhar: telaAcompanhar, entenda: telaEntenda, apoio: telaApoio };
 async function rotear() {
   const r = location.hash.replace("#", "") || "inicio";
   pararVigia();
@@ -259,3 +288,9 @@ async function rotear() {
 }
 window.addEventListener("hashchange", rotear);
 rotear();
+
+// Tela de abertura: fica pelo menos ~1,4 s e some suavemente.
+const splash = document.getElementById("splash");
+if (splash) {
+  setTimeout(() => { splash.classList.add("saindo"); setTimeout(() => splash.remove(), 450); }, Math.max(0, 1400 - performance.now()));
+}
